@@ -71,13 +71,13 @@ const loginUser = async ({ email, password, userAgent, ipAddress }) => {
     const refreshToken = uuidv4(); // Use a UUID as the refresh token
 
     // Create session with the refresh token
-    await authRepository.createSession({
-        user_id: authRecord.user_id,
-        refresh_token: refreshToken,
-        user_agent: userAgent,
-        ip_address: ipAddress,
-        expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // Refresh token expiration (30 days)
-    });
+    // await authRepository.createSession({
+    //     user_id: authRecord.user_id,
+    //     refresh_token: refreshToken,
+    //     user_agent: userAgent,
+    //     ip_address: ipAddress,
+    //     expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // Refresh token expiration (30 days)
+    // });
 
     return { accessToken, refreshToken, userId: authRecord.user_id };
 };

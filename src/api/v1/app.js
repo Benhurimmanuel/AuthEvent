@@ -4,6 +4,7 @@ const morgan = require('morgan');
 const authRoutes = require('./auth/auth.routes');
 const { requestLogger, responseLogger, errorLogger } = require('./middlewares/logger.middleware');
 
+require('./auth/events/listeners');
 const app = express();
 
 // Middleware Setup

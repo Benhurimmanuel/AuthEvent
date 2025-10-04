@@ -39,10 +39,6 @@ module.exports = (sequelize, DataTypes) => {
             type: DataTypes.TINYINT,
             defaultValue: 1, // 0 = inactive, 1 = active device
         },
-        is_deleted: {
-            type: DataTypes.TINYINT,
-            defaultValue: 0, // 0 = not deleted, 1 = deleted
-        },
     }, {
         timestamps: true,
         paranoid: true, // Soft delete functionality

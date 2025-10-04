@@ -2,6 +2,7 @@ const { MAX_ACTIVE_DEVICE_COUNT } = require('../constants/variables');
 const authService = require('./auth.service');
 const authRepository = require("./auth.repository")
 const { validationResult } = require('express-validator');
+const { authEmitter, CREATE_SESSION_DEVICE } = require('./events/events');
 
 // User registration (signup)
 const registerUser = async (req, res) => {
@@ -22,8 +23,8 @@ const registerUser = async (req, res) => {
         const userAgent = req.headers['user-agent'];
         const ipAddress = req.ip || req.connection.remoteAddress;
 
-        // Create device and session for the registered user
-        await authService.createDeviceAndSession(userId, userAgent, ipAddress);
+        // Create device and session for the logged-in user
+        authEmitter.emit(CREATE_SESSION_DEVICE, userId, userAgent, ipAddress)
 
         res.status(201).json({
             message: 'User registered successfully',
@@ -62,8 +63,9 @@ const loginUser = async (req, res) => {
             return res.status(403).json({ message: 'Max Device Registered. Please remove an existing device to log in.' });
         }
 
+
         // Create device and session for the logged-in user
-        await authService.createDeviceAndSession(userId, userAgent, ipAddress);
+        authEmitter.emit(CREATE_SESSION_DEVICE, userId, userAgent, ipAddress)
 
         res.status(200).json({
             message: 'Login successful',
