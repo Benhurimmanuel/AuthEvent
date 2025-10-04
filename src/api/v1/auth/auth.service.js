@@ -1,37 +1,135 @@
-const authRepository = require('./auth.repository');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { JWT_SECRET } = process.env; // Load JWT secret from environment variables
+const { v4: uuidv4 } = require('uuid');
+const authRepository = require('./auth.repository');
+const jwtConfig = require('../config/jwt.config');
 
 // Register a new user
 const registerUser = async ({ email, password, name }) => {
-    // Check if user already exists
+    // Check if the user already exists
     const existingUser = await authRepository.findUserByEmail(email);
     if (existingUser) throw new Error('User already exists');
 
-    // Hash password before saving
+    // Hash the password before saving
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Save user to the database
-    const newUser = await authRepository.createUser({ email, password: hashedPassword, name });
-    return newUser;
+    // Create a new user in the 'User' table
+    const newUser = await authRepository.createUser({ email, name });
+
+    // Set reset token expiry (1 hour from registration)
+    const resetTokenExpiry = new Date(Date.now() + 3600 * 1000); // 1 hour expiry
+
+    // Create the corresponding Auth record for this user
+    const authData = {
+        user_id: newUser.id,
+        identifier: email,
+        password_hash: hashedPassword,
+        type: 'email',  // Assuming you're handling email login
+        reset_token_expiry: resetTokenExpiry, // Set reset token expiry
+    };
+
+    const authRecord = await authRepository.createAuth(authData);
+
+    return { ...newUser, authRecord };
 };
 
-// User login (generate JWT token)
+// User login (generate JWT token and refresh token)
 const loginUser = async ({ email, password }) => {
-    const user = await authRepository.findUserByEmail(email);
-    if (!user) return null;
+    // Find the Auth record for this user
+    const authRecord = await authRepository.findAuthByEmail(email);
+    if (!authRecord) return null;
 
-    // Compare password with hashed password
-    const isMatch = await bcrypt.compare(password, user.password);
+    const checkDeviceCount = await authRepository.findDeviceCount(authRecord.user_id)
+    // Compare the provided password with the stored hash
+    const isMatch = await bcrypt.compare(password, authRecord.password_hash);
     if (!isMatch) return null;
 
-    // Generate JWT token
-    const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '1h' });
-    return token;
+    // Generate the access token (JWT)
+    const accessToken = jwt.sign(
+        { id: authRecord.user_id, email: authRecord.identifier },
+        jwtConfig.secret,
+        { expiresIn: '15m' } // Short expiration for access token
+    );
+
+    // Generate the refresh token
+    const refreshToken = uuidv4(); // Use a UUID as the refresh token
+    await authRepository.createSession({
+        user_id: authRecord.user_id,
+        refresh_token: refreshToken,
+        user_agent: 'example-user-agent', // Ideally, get this from the request
+        ip_address: 'example-ip', // Ideally, get this from the request
+        expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // Refresh token expiration (30 days)
+    });
+
+    // Return both the access token and the refresh token
+    return { accessToken, refreshToken, deviceCount: checkDeviceCount, userId: authRecord.user_id, };
 };
+
+// Refresh the JWT token using the refresh token
+const refreshAccessToken = async (refreshToken) => {
+    // Find the session by refresh token
+    const session = await authRepository.findSessionByRefreshToken(refreshToken);
+    if (!session) return null; // Invalid refresh token
+
+    // Generate a new access token
+    const newAccessToken = jwt.sign(
+        { id: session.user_id, email: session.user_email },
+        JWT_SECRET,
+        { expiresIn: '15m' }
+    );
+
+    // Optionally, rotate the refresh token (security measure)
+    const newRefreshToken = uuidv4();
+    await authRepository.updateSessionRefreshToken(session.session_id, newRefreshToken);
+
+    return { newAccessToken, newRefreshToken };
+};
+
+// Create or update device and session
+const createDeviceAndSession = async (userId, userAgent, ipAddress) => {
+    const deviceInfo = {
+        device_name: userAgent,
+        device_type: /mobile/i.test(userAgent) ? 'mobile' : 'desktop',
+        device_fingerprint: uuidv4(),
+    };
+
+    // Check if device already exists for this user
+    const existingDevice = await authRepository.findDeviceByFingerprint(userId, deviceInfo.device_fingerprint);
+    console.log({ existingDevice })
+    // if (existingDevice) {
+    //     await authRepository.updateDeviceLastUsed(userId, deviceInfo.device_fingerprint);
+    // } else {
+    //     await authRepository.createDevice({
+    //         user_id: userId,
+    //         device_name: deviceInfo.device_name,
+    //         device_type: deviceInfo.device_type,
+    //         device_fingerprint: deviceInfo.device_fingerprint,
+    //     });
+    // }
+
+    // Session info
+    const sessionInfo = {
+        session_id: uuidv4(),
+        user_id: userId,
+        refresh_token: uuidv4(),
+        user_agent: userAgent,
+        ip_address: ipAddress,
+        expires_at: new Date(Date.now() + 3600 * 1000), // 1 hour expiration
+    };
+
+    // Create or update session for the user
+    const existingSession = await authRepository.findSessionByUserId(userId);
+    if (existingSession) {
+        await authRepository.updateSessionLastUsedAt(userId, existingSession.session_id);
+    } else {
+        await authRepository.createSession(sessionInfo);
+    }
+};
+
 
 module.exports = {
     registerUser,
     loginUser,
+    refreshAccessToken,
+    createDeviceAndSession,
 };

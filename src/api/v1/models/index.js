@@ -42,7 +42,7 @@ const syncDatabase = async () => {
         // You can choose between force and alter for syncing
 
         // This will recreate the tables if they don't exist (warning: will drop existing tables if used in production)
-        // await sequelize.sync({ force: true }); 
+        // await sequelize.sync({ force: true });
 
         // This will try to alter the schema without dropping tables (recommended for prod)
         await sequelize.sync({ alter: true });

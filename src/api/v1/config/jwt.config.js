@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ path: './src/api/v1/.env' }); // Point to your .env file
 
 const jwtConfig = {
     secret: process.env.JWT_SECRET || 'default_secret',
