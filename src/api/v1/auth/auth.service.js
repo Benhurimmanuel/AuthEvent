@@ -107,7 +107,7 @@ const createDeviceAndSession = async (userId, userAgent, ipAddress) => {
     const deviceInfo = {
         device_name: userAgent,
         device_type: /mobile/i.test(userAgent) ? 'mobile' : 'desktop',
-        device_fingerprint: uuidv4(),
+        device_fingerprint: `${userId}-${userAgent}-${ipAddress}`,
     };
 
     // Check if device already exists for this user
@@ -120,6 +120,7 @@ const createDeviceAndSession = async (userId, userAgent, ipAddress) => {
             device_name: deviceInfo.device_name,
             device_type: deviceInfo.device_type,
             device_fingerprint: deviceInfo.device_fingerprint,
+
         });
     }
 
@@ -141,6 +142,29 @@ const createDeviceAndSession = async (userId, userAgent, ipAddress) => {
         await authRepository.createSession(sessionInfo);
     }
 };
+
+// Controller endpoint to remove a device
+const removeDevice = async (req, res) => {
+    try {
+        const { userId, deviceFingerprint } = req.body;
+
+        // Check if the device exists for the user
+        const device = await authRepository.findDeviceByFingerprint(userId, deviceFingerprint);
+
+        if (!device) {
+            return res.status(404).json({ message: 'Device not found' });
+        }
+
+        // Delete the device
+        await authRepository.deleteDevice(userId, deviceFingerprint);
+
+        res.status(200).json({ message: 'Device removed successfully' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Internal Server Error', error: error.message });
+    }
+};
+
 
 module.exports = {
     registerUser,

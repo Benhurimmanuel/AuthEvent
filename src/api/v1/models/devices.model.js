@@ -33,18 +33,15 @@ module.exports = (sequelize, DataTypes) => {
         },
         is_trusted: {
             type: DataTypes.TINYINT,
-            defaultValue: 0, // 0 = untrusted, 1 = trusted device
-            allowNull: true,
+            defaultValue: 1, // 0 = untrusted, 1 = trusted device
         },
         is_active: {
             type: DataTypes.TINYINT,
-            defaultValue: 0, // 0 = inactive, 1 = active device
-            allowNull: true,
+            defaultValue: 1, // 0 = inactive, 1 = active device
         },
         is_deleted: {
             type: DataTypes.TINYINT,
             defaultValue: 0, // 0 = not deleted, 1 = deleted
-            allowNull: true,
         },
     }, {
         timestamps: true,
